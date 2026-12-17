@@ -2938,6 +2938,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val ytArtistTried = mutableSetOf<String>()
+
     fun openDetail(
         browseId: String,
         title: String,
@@ -2956,6 +2958,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ) return
         if (browseId.startsWith(SPOTIFY_PAGE_PREFIX)) {
             openSpotifyPage(browseId, title, subtitle, thumbnailUrl)
+            return
+        }
+        // With YouTube Music connected, an artist of the Jellyfin library opens the artist's
+        // YouTube Music page; no exact match there falls back to the Jellyfin page.
+        if (com.music.bitchord.data.jellyfin.JellyfinBackend.youtubeEnabled.value &&
+            com.music.bitchord.data.jellyfin.JellyfinBackend.ownsBrowse(browseId) &&
+            browseTypeOf(browseId, type) == BrowseType.ARTIST &&
+            browseId !in ytArtistTried
+        ) {
+            viewModelScope.launch {
+                val yt = YtMusicRepository.findArtistPageId(title).getOrNull()
+                ytArtistTried.add(browseId)
+                openDetail(yt ?: browseId, title, subtitle, thumbnailUrl, type)
+                ytArtistTried.remove(browseId)
+            }
             return
         }
         val resolved = browseTypeOf(browseId, type)
